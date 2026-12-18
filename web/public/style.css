@@ -18,11 +18,12 @@ button:focus-visible, input:focus-visible, summary:focus-visible, .details-grid:
 main { min-height: 100dvh; position: relative; }
 .workspace { min-height: 100dvh; display: flex; flex-direction: column; padding: 112px 0 80px; }
 .toolbar { position: absolute; top: max(28px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); max-width: calc(100% - 144px); overflow-x: auto; padding: var(--space-2); }
-.layers { position: relative; isolation: isolate; display: flex; background: var(--surface); border-radius: var(--radius-pill); padding: var(--space-1); width: max-content; }
-.layers::before { content: ''; position: absolute; inset: 4px auto 4px 4px; width: calc((100% - 8px) / var(--layer-count, 3)); border-radius: var(--radius-pill); background: var(--selected); z-index: -1; transform: translateX(calc(var(--active-layer, 0) * 100%)); transition: transform 220ms ease; }
-.layer-tab { width: 130px; min-height: 44px; border-radius: var(--radius-pill); background: transparent; color: var(--muted); transition: color var(--motion); }
+.layers { position: relative; isolation: isolate; display: flex; background: var(--surface); border-radius: var(--radius-pill); padding: 2px; width: max-content; }
+.layers::before { content: ''; position: absolute; inset: 2px auto 2px 2px; width: calc((100% - 4px) / var(--layer-count, 3)); border-radius: var(--radius-pill); background: var(--selected); z-index: -1; transform: translateX(calc(var(--active-layer, 0) * 100%)); transition: transform 220ms ease; }
+.layer-tab { width: 130px; min-height: 44px; border-radius: var(--radius-pill); background: transparent; color: var(--muted); transition: color var(--motion); display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
 .layer-tab.active, .layer-tab:hover { color: var(--text); }
-.layer-tab span, .search, .map-heading, .map-footer, .half-label { display: none; }
+.layer-tab span { display: inline; min-width: 0; height: auto; padding: 0; background: transparent; color: color-mix(in srgb, currentColor 58%, transparent); font-size: 10px; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.search, .map-heading, .map-footer, .half-label { display: none; }
 .keyboard-scroll { flex: 1; display: flex; align-items: center; overflow: auto; padding: var(--space-6); min-height: 410px; scrollbar-color: var(--selected) var(--canvas); scrollbar-width: thin; }
 .keyboard-stage { position: relative; flex-shrink: 0; margin: auto; }
 .keyboard { position: relative; width: 1094px; height: 348px; transform: scale(var(--keyboard-scale, 1)); transform-origin: top left; }
@@ -132,8 +133,8 @@ button:disabled { opacity: .5; cursor: wait; }
 #apply-status:empty { display: none; }
 #profile-tools { top: 100px; max-width: 210px; }
 #half-status { display: flex; justify-content: space-between; gap: var(--space-4); width: min(920px, calc(100% - 32px)); margin: 0 auto var(--space-4); }
-.half-pill { border: 1px solid var(--unavailable); padding: 8px 16px; gap: 8px; }
-.half-pill.connected { border-color: var(--ready); }
+.half-pill { border: 0; padding: 9px; gap: 8px; }
+.half-pill svg { width: 18px; height: 18px; flex: 0 0 18px; }
 .half-state { color: var(--muted); font-size: 12px; }
 #hardware-dialog { width: 460px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 32px); overflow-y: auto; background: var(--surface); color: var(--text); border: 0; border-radius: var(--radius-panel); padding: var(--space-6); box-shadow: var(--shadow); }
 #hardware-dialog::backdrop { background: #0008; }
@@ -173,7 +174,7 @@ button:disabled { cursor: default; }
 #keyboard-controls #apply-tools { position: relative; top: auto; left: auto; }
 #keyboard-controls #half-status { width: auto; margin: 0; gap: var(--space-2); }
 #keyboard-controls #menu-button { position: static; flex-shrink: 0; }
-#keyboard-controls .half-pill { width: 44px; height: 44px; min-width: 44px; padding: 9px; }
+#keyboard-controls .half-pill { width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 9px; }
 .half-icon-right { transform: scaleX(-1); }
 #apply-menu { left: auto; right: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }

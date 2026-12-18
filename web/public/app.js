@@ -44,7 +44,7 @@ function render() {
   const layer = data.layers[activeLayer];
   $('#layers').style.setProperty('--active-layer', activeLayer);
   $('#layers').style.setProperty('--layer-count', data.layers.length);
-  $('#layers').innerHTML = data.layers.map((layer, i) => `<button role="tab" id="layer-${i}" aria-selected="${i === activeLayer}" class="layer-tab ${i === activeLayer ? 'active' : ''}" data-layer="${i}"><span>${String(i).padStart(2, '0')}</span>${escape(layer.name === 'COLEMAK_DH' ? 'Colemak-DH' : layer.name === 'NUMS' ? 'Numbers' : layer.name === 'SMBL' ? 'Symbols' : layer.name)}</button>`).join('');
+  $('#layers').innerHTML = data.layers.map((layer, i) => `<button role="tab" id="layer-${i}" aria-selected="${i === activeLayer}" class="layer-tab ${i === activeLayer ? 'active' : ''}" data-layer="${i}"><span>${i}</span>${escape(layer.name === 'COLEMAK_DH' ? 'Colemak-DH' : layer.name === 'NUMS' ? 'Numbers' : layer.name === 'SMBL' ? 'Symbols' : layer.name)}</button>`).join('');
   $('#layer-number').textContent = String(activeLayer).padStart(2, '0');
   $('#layer-title').textContent = ['The everyday layer', 'Numbers & navigation', 'Symbols & punctuation'][activeLayer] || layer.name;
 
