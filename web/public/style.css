@@ -85,3 +85,34 @@ button:disabled { opacity: .5; cursor: wait; }
   .workspace { padding-bottom: var(--space-6); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; } }
+
+#profile-tools {position:absolute;top:24px;left:24px;z-index:6;display:flex;gap:4px;max-width:40%;flex-wrap:wrap} #profile-tools button,#profile-tools select,#batch-editor button {background:var(--raised);color:var(--text);border:0;border-radius:24px;padding:10px;min-height:44px} #batch-editor {position:fixed;right:16px;bottom:16px;width:300px;max-height:60vh;overflow:auto;background:var(--surface);padding:20px;border-radius:20px;z-index:7;box-shadow:var(--shadow)} #batch-editor label {display:block;margin:12px 0} #batch-editor input {width:100%;background:var(--canvas);border:0;border-radius:12px;padding:10px;box-sizing:border-box} #batch-editor p {font-size:12px;color:var(--muted)} #selection-box {border-radius:var(--radius-key);display:none;position:fixed;pointer-events:none;border:1px solid var(--text);background:#ffffff15;z-index:8} @media(max-width:599px){#profile-tools{top:76px;left:12px;max-width:75%}#batch-editor{left:12px;right:12px;width:auto;max-height:45vh}.workspace{padding-top:220px}}
+
+/* Profile controls stay behind a single disclosure pill. */
+#profile-tools { top: 40px; display: block; max-width: calc((100% - 440px) / 2 - 36px); }
+#profile-tools #profile-pill { display: flex; align-items: center; gap: var(--space-2); max-width: 100%; background: var(--surface); padding: var(--space-3) var(--space-6); }
+#profile-pill span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#profile-panel { position: absolute; top: calc(100% + 8px); left: 0; width: 240px; max-width: calc(100vw - 48px); max-height: calc(100dvh - 120px); overflow: auto; padding: var(--space-4); background: var(--surface); border-radius: var(--radius-panel); box-shadow: var(--shadow); }
+#profile-panel label { display: block; color: var(--muted); font-size: 12px; margin-bottom: var(--space-3); }
+#profile-panel select { display: block; width: 100%; margin-top: var(--space-2); font-size: 14px; }
+#profile-panel .profile-actions { display: flex; justify-content: space-between; gap: var(--space-2); }
+#profile-panel .profile-actions button { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: transparent; }
+#profile-pill svg { flex-shrink: 0; }
+#profile-tools button:hover, #select-layer:hover { background: var(--hover); }
+#profile-panel button:disabled { cursor: default; }
+#profile-panel select:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+#select-layer { background: var(--raised); border-radius: var(--radius-pill); min-height: 44px; padding: var(--space-3) var(--space-4); margin-top: var(--space-3); }
+@media (max-width: 900px) {
+  #profile-tools { top: 88px; left: 16px; max-width: calc(100% - 88px); }
+  .workspace { padding-top: 152px; }
+}
+@media (max-width: 599px) {
+  #profile-panel { max-height: calc(100dvh - 156px); }
+  .workspace { padding-top: 152px; }
+}
+
+.key-suggestions { position: fixed; z-index: 10; box-sizing: border-box; margin: 0; box-shadow: var(--shadow); padding: var(--space-1); max-height: 200px; overflow-y: auto; background: var(--canvas); border-radius: var(--radius-key); }
+.key-suggestions [role=option] { min-height: 44px; padding: var(--space-2) var(--space-3); box-sizing: border-box; cursor: pointer; border-radius: 10px; display: flex; flex-direction: column; gap: var(--space-1); }
+.key-suggestions [role=option]:hover, .key-suggestions [aria-selected=true] { background: var(--selected); }
+.key-suggestions strong { font-weight: 500; font-size: 14px; }
+.key-suggestions span { font-size: 12px; color: var(--muted); }
