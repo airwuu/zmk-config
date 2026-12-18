@@ -24,7 +24,7 @@ export function setupApply(getProfile) {
   controls.prepend(halves);
   controls.append(document.querySelector('#menu-button'));
   const dialog = document.createElement('dialog'); dialog.id = 'hardware-dialog';
-  dialog.innerHTML = '<button class="control-pill close-hardware" type="button" aria-label="Close" title="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button><h2 id="hardware-title"></h2><p class="hardware-message" role="status"></p><div class="hardware-actions"></div><pre class="build-log" tabindex="0" role="region" aria-label="Firmware build log" hidden></pre>';
+  dialog.innerHTML = '<button class="control-pill close-hardware" type="button" aria-label="Close" title="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button><h2 id="hardware-title"></h2><p class="hardware-message" role="status"></p><pre class="build-log" tabindex="0" role="region" aria-label="Firmware build log" hidden></pre><div class="hardware-actions"></div>';
   dialog.setAttribute('aria-labelledby', 'hardware-title');
   document.body.append(dialog); dialog.querySelector('.close-hardware').onclick = () => dialog.close();
   const menu = dropdown(area.querySelector('#apply-menu-button'), area.querySelector('#apply-menu'), { menu: true });
@@ -45,7 +45,9 @@ export function setupApply(getProfile) {
     for (const pill of halves.querySelectorAll('button')) {
       const side = pill.dataset.half, ready = side === 'left' ? activeLeft : assignments.right;
       const label = assignments[side] ? 'Bootloader ready' : side === 'left' && studio.connected ? (studio.ready ? 'Connected' : 'Connected · locked') : 'Unavailable';
-      pill.classList.toggle('connected', !!ready); pill.querySelector('.half-state').textContent = label;
+      pill.classList.toggle('connected', !!ready);
+      pill.classList.toggle('warning-ring', !activeLeft && !assignments.right);
+      pill.querySelector('.half-state').textContent = label;
       pill.title = `${side === 'left' ? 'Left' : 'Right'} half: ${label}`;
       pill.setAttribute('aria-label', `${side === 'left' ? 'Left' : 'Right'} half: ${label}. Connection options`);
     }
