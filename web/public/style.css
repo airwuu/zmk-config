@@ -141,6 +141,9 @@ button:disabled { opacity: .5; cursor: wait; }
 #hardware-dialog p { color: var(--muted); line-height: 1.6; }
 .hardware-actions { display: grid; gap: var(--space-2); margin: var(--space-4) 0; }
 .hardware-actions button { background: var(--raised); }
+.hardware-action-row { display: flex; align-items: stretch; gap: var(--space-2); }
+.hardware-action-row > button:first-child { flex: 1; text-align: left; }
+.hardware-actions .hardware-refresh { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: auto; min-height: 44px; padding: 0; border-radius: var(--radius-pill); }
 #hardware-dialog .build-log { white-space: pre-wrap; overflow-wrap: anywhere; height: 4.5em; overflow-y: auto; font-size: 12px; line-height: 1.5; margin: var(--space-4) 0; padding: 0; background: transparent; color: var(--muted); overscroll-behavior: contain; }
 #hardware-dialog .build-log.has-history { mask-image: linear-gradient(to bottom, transparent, #000 65%); }
 #hardware-dialog .build-log:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; mask-image: none; }

@@ -95,8 +95,9 @@ export async function prepareProfile(profile) {
   return { source, fingerprint: hash(source), layers: layers.map(layer => layer.map(b => ({ name: b.name, params: [...b.indexes.flatMap(i => values[i]), 0, 0].slice(0, 2) }))) };
 }
 let job = null;
-export function currentJob() { return job && { id: job.id, state: job.state, log: job.log.slice(-6000), error: job.error, fingerprint: job.fingerprint }; }
-export async function buildFirmware(profile) {
+export function currentJob() { return job && { id: job.id, target: job.target, state: job.state, log: job.log.slice(-6000), error: job.error, fingerprint: job.fingerprint }; }
+export async function buildFirmware(profile, target = 'left') {
+  if (!['left', 'right'].includes(target)) throw Error('Invalid firmware target.');
   if (job && ['building', 'flashing'].includes(job.state)) throw Error('An update is already running.');
   const prepared = await prepareProfile(profile);
   const id = randomUUID(), dir = path.join(cache, id);
@@ -107,9 +108,9 @@ export async function buildFirmware(profile) {
   // Clear only Studio keymap settings on first boot so old live overrides cannot mask new firmware.
   await writeFile(path.join(dir, 'module/src/profile_revision.c'), `#include <zephyr/kernel.h>\n#include <zephyr/settings/settings.h>\n#include <string.h>\n#include <zmk/keymap.h>\nstatic char previous[65];\nstatic int load_revision(const char *name, size_t len, settings_read_cb read_cb, void *cb_arg) { if (strcmp(name, "revision") || len != 64) return -EINVAL; return read_cb(cb_arg, previous, 64) < 0 ? -EIO : 0; }\nstatic int apply_revision(void) { const char *revision = "${prepared.fingerprint}"; if (memcmp(previous, revision, 64)) { int err = zmk_keymap_reset_settings(); if (err) return err; return settings_save_one("web_profile/revision", revision, 64); } return 0; }\nSETTINGS_STATIC_HANDLER_DEFINE(web_profile, "web_profile", NULL, load_revision, apply_revision, NULL);\n`);
   await writeFile(path.join(dir, 'module/CMakeLists.txt'), (await readFile(path.join(dir, 'module/CMakeLists.txt'), 'utf8')) + '\ntarget_sources_ifdef(CONFIG_ZMK_SPLIT_ROLE_CENTRAL app PRIVATE src/profile_revision.c)\n');
-  job = { id, dir, state: 'building', log: '', fingerprint: prepared.fingerprint };
+  job = { id, dir, target, state: 'building', log: '', fingerprint: prepared.fingerprint };
   const running = job;
-  const child = spawn('bash', [path.join(dir, 'scripts/build-local.sh'), 'left', '--skip-update', '--workspace-dir', path.join(root, '.local/zmk-build'), '--artifacts-dir', path.join(dir, 'artifacts')], { cwd: dir });
+  const child = spawn('bash', [path.join(dir, 'scripts/build-local.sh'), target, '--skip-update', '--workspace-dir', path.join(root, '.local/zmk-build'), '--artifacts-dir', path.join(dir, 'artifacts')], { cwd: dir });
   const log = b => { running.log = (running.log + b).slice(-12000); };
   child.stdout.on('data', log); child.stderr.on('data', log);
   child.on('error', e => { running.state = 'failed'; running.error = e.message; });
@@ -136,7 +137,7 @@ export async function flashFirmware(id, deviceId) {
   const devices = await bootloaders(), device = devices.find(d => d.id === deviceId);
   if (!device) throw Error('The selected bootloader disconnected. Identify the left half again.');
   const mount = await realpath(device.path), destination = path.join(mount, 'profile.uf2');
-  const firmware = await readFile(path.join(job.dir, 'artifacts/eyelash_corne_left.uf2'));
+  const firmware = await readFile(path.join(job.dir, `artifacts/eyelash_corne_${job.target}.uf2`));
   if (firmware.length < 512 || firmware.readUInt32LE(0) !== 0x0a324655) throw Error('Invalid firmware artifact');
   job.state = 'flashing';
   try {

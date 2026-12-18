@@ -7,6 +7,7 @@ const paths = {
   keyboard: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M8 16h8"/>',
   cpu: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9zM9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"/>',
   loader: '<path d="M12 3a9 9 0 1 1-9 9"/>',
+  reload: '<path d="M3 12a9 9 0 0 1 15.36-6.36L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.36 6.36L3 16"/><path d="M3 21v-5h5"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>',
 };
@@ -27,6 +28,8 @@ export function setupApply(getProfile) {
   dialog.setAttribute('aria-labelledby', 'hardware-title');
   document.body.append(dialog); dialog.querySelector('.close-hardware').onclick = () => dialog.close();
   const menu = dropdown(area.querySelector('#apply-menu-button'), area.querySelector('#apply-menu'), { menu: true });
+  let rightFirmware = false;
+  let uf2Verification = false, verifying = false;
   let token, devices = [], assignments = {}, prepared, error = '', busy = false, preparing = false, generation = 0, plan = {}, lastProfile = '', job = null, selectedSide = 'left', pendingFingerprint, connecting = false, waitingForBootloader = false, bootloaderBaseline = null, bootloaderView = '';
   dialog.addEventListener('close', () => { waitingForBootloader = false; });
   const studio = new Studio(() => { render(); });
@@ -46,12 +49,13 @@ export function setupApply(getProfile) {
       pill.title = `${side === 'left' ? 'Left' : 'Right'} half: ${label}`;
       pill.setAttribute('aria-label', `${side === 'left' ? 'Left' : 'Right'} half: ${label}. Connection options`);
     }
-    const waiting = busy || preparing || error;
+    const waiting = busy || verifying || preparing || error;
     for (const [id, mode] of [['apply-mappings', 'mappings'], ['apply-firmware', 'firmware']]) {
       const button = area.querySelector('#' + id), connected = mode === 'mappings' ? studio.ready : activeLeft;
-      const enabled = !waiting && plan.mode === mode && connected;
+      const needsServerRestart = mode === 'firmware' && token && !uf2Verification;
+      const enabled = !waiting && !needsServerRestart && plan.mode === mode && connected;
       button.setAttribute('aria-disabled', String(!enabled));
-      button.querySelector('small').textContent = error || (busy ? 'Update in progress.' : preparing ? 'Checking profile…' : !plan.mode ? plan.reason : plan.mode !== mode ? (plan.mode === 'firmware' ? plan.reason : 'Only mapping changes are needed.') : !connected ? 'Connect or unlock the left half.' : plan.reason);
+      button.querySelector('small').textContent = (needsServerRestart ? 'Restart the web server to load the firmware transfer fix.' : '') || error || (busy ? 'Update in progress.' : preparing ? 'Checking profile…' : !plan.mode ? plan.reason : plan.mode !== mode ? (plan.mode === 'firmware' ? plan.reason : 'Only mapping changes are needed.') : !connected ? 'Connect or unlock the left half.' : plan.reason);
     }
   }
   async function prepare() {
@@ -112,7 +116,7 @@ export function setupApply(getProfile) {
   }
   async function connect() {
     if (!navigator.serial) throw Error('USB live updates require Chrome or Edge with Web Serial support.');
-    if (connecting) return;
+    if (connecting || verifying) return;
     connecting = true;
     busy = true; render(); say('Reading keyboard mappings…');
     try {
@@ -139,11 +143,83 @@ export function setupApply(getProfile) {
       dialog.close();
     } finally { connecting = false; busy = false; render(); }
   }
+  async function verifyFirmware(expected, expectedSerial) {
+    if (verifying || connecting) return;
+    verifying = true;
+    showDialog('Waiting for keyboard…', 'Keep it plugged in. Verification starts automatically.', 'building');
+    say('Waiting for keyboard to restart…'); render();
+    const deadline = Date.now() + 45000;
+    let expired = false, finished = false, retryButton;
+    const timeout = setTimeout(() => {
+      expired = true; verifying = false; render();
+      say('Verification timed out.');
+      showDialog('Verification timed out', 'The update could not be confirmed within 45 seconds. Check the USB connection.');
+      retryButton = action('Retry', () => verifyFirmware(expected, expectedSerial), true);
+    }, 45000);
+    const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+    try {
+      await delay(3000);
+      while (!expired) {
+        const ports = await navigator.serial?.getPorts() || [];
+        for (const port of ports) {
+          if (expired) break;
+          connecting = true;
+          studio.deadline = deadline;
+          try {
+            await studio.connect(port);
+            if (expired) break;
+            if (expectedSerial && studio.serial !== expectedSerial) { await studio.disconnect(); continue; }
+            if (!studio.keymap || studio.readError) continue;
+            showDialog('Verifying firmware…', 'Checking your keyboard mappings.', 'building');
+            const result = updatePlan(expected, studio.keymap, studio.behaviors);
+            if (expected && expected.fingerprint === pendingFingerprint && !result.mode) {
+              pendingFingerprint = null; finished = true;
+              say('Firmware applied successfully.');
+              showDialog('Firmware applied', 'Your keyboard mappings are verified. You’re ready to type.', 'success');
+              return;
+            }
+          } catch { /* The keyboard can disappear while rebooting; retry until the deadline. */ }
+          finally { connecting = false; }
+        }
+        if (!expired) await delay(2000);
+      }
+    } catch (error) {
+      if (!expired) {
+        say('Verification could not finish.');
+        showDialog('Verification unavailable', error.message);
+        retryButton = action('Retry', () => verifyFirmware(expected, expectedSerial), true);
+      }
+    } finally {
+      clearTimeout(timeout); studio.deadline = undefined;
+      if (!finished) await studio.disconnect();
+      verifying = false; connecting = false;
+      if (retryButton) retryButton.disabled = false;
+      render();
+    }
+  }
   function identify(side, after) {
     selectedSide = side;
     showDialog(after ? 'Double-tap RESET on the left half' : studio.connected && side === 'left' ? 'Left half connected' : `Connect ${side} half`, after ? 'Press the left half’s RESET button twice quickly. Then refresh and select its USB drive below.' : studio.connected && side === 'left' ? 'The left half is already connected over USB. Use Apply to update it.' : side === 'left' ? 'Connect the left half by USB for live updates. For firmware, put that half into bootloader mode and identify its drive below.' : 'The right half needs its own USB bootloader connection for firmware updates. Profile mappings are stored on the left half.');
-    if (side === 'left' && !after) action(studio.connected ? 'Refresh keyboard mappings' : 'Connect over USB', connect);
-    action('Refresh bootloader drives', async () => { await poll(); identify(side, after); });
+    if (side === 'right' && !after) action('Flash right firmware', async () => {
+      if (busy || verifying) return;
+      if (!rightFirmware) throw Error('Restart the web server to enable right-half firmware builds.');
+      busy = true; followLog = true;
+      bootloaderBaseline = new Set(devices.map(d => d.id)); bootloaderView = '';
+      showDialog('Building right firmware…', 'This may take a few minutes.', 'building');
+      updateBuildLog('Preparing build…'); render();
+      try { job = await api('/api/firmware/build', { profile: structuredClone(getProfile()), target: 'right' }); firmwareProgress(); }
+      catch (e) { showDialog('Build failed', e.message); }
+      finally { busy = false; render(); }
+    });
+    if (side === 'left' && !after) {
+      const row = document.createElement('div'); row.className = 'hardware-action-row';
+      const connectButton = document.createElement('button'); connectButton.className = 'control-pill'; connectButton.textContent = studio.connected ? 'Refresh keyboard mappings' : 'Connect over USB';
+      connectButton.onclick = async () => { connectButton.disabled = true; try { await connect(); } catch (e) { say(e.message); dialog.querySelector('.hardware-message').textContent = e.message; } finally { connectButton.disabled = false; } };
+      const refreshButton = document.createElement('button'); refreshButton.className = 'control-pill hardware-refresh'; refreshButton.type = 'button';
+      refreshButton.setAttribute('aria-label', 'Refresh bootloader drives'); refreshButton.title = 'Refresh bootloader drives'; refreshButton.innerHTML = icon('reload');
+      refreshButton.onclick = async () => { refreshButton.disabled = true; try { await poll(); identify(side, after); } catch (e) { say(e.message); dialog.querySelector('.hardware-message').textContent = e.message; } finally { refreshButton.disabled = false; } };
+      row.append(connectButton, refreshButton); dialog.querySelector('.hardware-actions').append(row);
+    } else action('Refresh bootloader drives', async () => { await poll(); identify(side, after); });
     for (const device of devices) action(`This is the ${side} half: ${device.name}`, async () => {
       if (Object.entries(assignments).some(([other, id]) => other !== side && id === device.id)) throw Error('This drive is already assigned to the other half.');
       assignments[side] = device.id; render(); say(`${side === 'left' ? 'Left' : 'Right'} bootloader identified.`); dialog.close(); if (after) after();
@@ -151,40 +227,45 @@ export function setupApply(getProfile) {
     if (assignments[side]) action('Forget bootloader', () => { delete assignments[side]; render(); dialog.close(); });
     if (side === 'left' && studio.port) action('Disconnect USB', async () => { await studio.disconnect(); dialog.close(); });
   }
-  halves.addEventListener('click', e => { const pill = e.target.closest('[data-half]'); if (pill && !busy) identify(pill.dataset.half); });
+  halves.addEventListener('click', e => { const pill = e.target.closest('[data-half]'); if (pill && !busy && !verifying) identify(pill.dataset.half); });
   function firmwareProgress() {
+    const side = job?.target || 'left';
+    const otherSide = side === 'left' ? 'right' : 'left';
     const ready = job?.state === 'ready', failed = job?.state === 'failed';
     waitingForBootloader = ready;
     if (ready && bootloaderBaseline === null) bootloaderBaseline = new Set(devices.map(d => d.id));
-    showDialog(failed ? 'Build failed' : ready ? (assignments.left ? 'Ready to flash' : 'Double-tap RESET on the left half') : 'Building firmware…',
-      failed ? job.error : ready ? (assignments.left ? 'Click Flash left half to install your profile.' : 'Press the left half’s RESET button twice quickly. Waiting for its USB drive…') : 'This may take a few minutes.',
+    showDialog(failed ? 'Build failed' : ready ? (assignments[side] ? 'Ready to flash' : `Double-tap RESET on the ${side} half`) : 'Building firmware…',
+      failed ? job.error : ready ? (assignments[side] ? `Click Flash ${side} half to install firmware.` : `Press the ${side} half’s RESET button twice quickly. Waiting for its USB drive…`) : 'This may take a few minutes.',
       !ready && !failed ? 'building' : '');
     updateBuildLog(job?.log || '');
     if (job?.state === 'ready') {
-      if (!assignments.left) {
+      if (!assignments[side]) {
         // Pre-existing or ambiguous drives need an explicit choice; never guess a half.
-        for (const device of devices.filter(d => d.id !== assignments.right)) {
-          action(`Use ${device.name} as the left half`, () => {
-            assignments.left = device.id; render(); firmwareProgress();
+        for (const device of devices.filter(d => d.id !== assignments[otherSide])) {
+          action(`Use ${device.name} as the ${side} half`, () => {
+            assignments[side] = device.id; render(); firmwareProgress();
           });
         }
         return;
       }
-      action('Flash left half', async () => {
+      action(`Flash ${side} half`, async () => {
+        if (!uf2Verification) throw Error('Restart the web server to load the firmware transfer fix.');
         waitingForBootloader = false;
         busy = true; render(); showDialog('Flashing firmware…', 'Keep the keyboard plugged in.', 'building'); await studio.disconnect();
-        try { job = await api('/api/firmware/flash', { job: job.id, device: assignments.left }); pendingFingerprint = job.fingerprint; delete assignments.left;
-          const unconfirmed = job.state === 'awaiting_verification';
-          showDialog(unconfirmed ? 'Verify firmware update' : 'Transfer complete',
-            unconfirmed ? 'The USB drive stopped responding after the file was written. Wait for the keyboard to restart, then verify the update.' : 'Wait for the keyboard to restart, then verify the update.',
-            unconfirmed ? '' : 'success');
-          action('Verify update', connect);
-          say(unconfirmed ? 'Transfer awaiting verification.' : 'Firmware transferred. Verification pending.');
+        try { job = await api('/api/firmware/flash', { job: job.id, device: assignments[side] }); pendingFingerprint = job.fingerprint; delete assignments[side];
+          if (side === 'left') void verifyFirmware(structuredClone(prepared), studio.serial);
+          else {
+            pendingFingerprint = null;
+            const uncertain = job.state === 'awaiting_verification';
+            showDialog(uncertain ? 'Right transfer awaiting confirmation' : 'Right firmware transferred',
+              'The right half should restart as “airwu corne right”. Studio verification is available on the left half only.', uncertain ? '' : 'success');
+          }
+
         } catch (e) {
           say(e.message); showDialog('Transfer failed', e.message);
           action('Try again', firmwareProgress);
         } finally { busy = false; render(); }
-      }, !assignments.left);
+      }, !assignments[side]);
     }
   }
   area.querySelector('#apply-mappings').onclick = async e => {
@@ -207,22 +288,23 @@ export function setupApply(getProfile) {
   };
   async function poll() {
     try {
-      const hardware = await api('/api/hardware'); token = hardware.token; devices = hardware.devices;
+      const hardware = await api('/api/hardware'); token = hardware.token; rightFirmware = hardware.capabilities?.rightFirmware === true; uf2Verification = hardware.capabilities?.uf2Verification === true; devices = hardware.devices;
       for (const side of ['left', 'right']) if (!devices.some(d => d.id === assignments[side])) delete assignments[side];
       if (hardware.job && (!job || job.id === hardware.job.id)) {
         const previous = job?.state; job = hardware.job;
         if (job.state === 'building' || job.state === 'flashing') busy = true;
         else if (previous === 'building' || previous === 'flashing') busy = false;
-        if (job.state !== previous && ['ready', 'failed'].includes(job.state)) { say(job.state === 'ready' ? 'Firmware ready. Open Apply to continue.' : job.error); if (dialog.open) firmwareProgress(); }
+        if (job.state !== previous && ['ready', 'failed'].includes(job.state)) { say(job.state === 'ready' ? 'Firmware ready. Open Apply to continue.' : job.error); if (dialog.open && !verifying) firmwareProgress(); }
         if (dialog.open && job.state === 'building') updateBuildLog(job.log);
       }
       if (waitingForBootloader && dialog.open && job?.state === 'ready') {
-        const candidates = devices.filter(d => !bootloaderBaseline?.has(d.id) && d.id !== assignments.right);
-        if (!assignments.left && candidates.length === 1 && devices.filter(d => d.id !== assignments.right).length === 1) {
-          assignments.left = candidates[0].id;
-          say('Left bootloader detected. Ready to flash.');
+        const side = job.target || 'left', otherSide = side === 'left' ? 'right' : 'left';
+        const candidates = devices.filter(d => !bootloaderBaseline?.has(d.id) && d.id !== assignments[otherSide]);
+        if (!assignments[side] && candidates.length === 1 && devices.filter(d => d.id !== assignments[otherSide]).length === 1) {
+          assignments[side] = candidates[0].id;
+          say(`${side === 'left' ? 'Left' : 'Right'} bootloader detected. Ready to flash.`);
         }
-        const view = JSON.stringify([devices.map(d => d.id), assignments.left]);
+        const view = JSON.stringify([devices.map(d => d.id), assignments[side]]);
         if (view !== bootloaderView) { bootloaderView = view; firmwareProgress(); }
       }
       if (error === 'Local server unavailable. Retrying automatically.') { error = ''; lastProfile = ''; }

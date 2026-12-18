@@ -61,9 +61,11 @@ export class Studio {
   }
   async rpc(subsystem, operation, payload) {
     if (!this.writer) throw Error('Connect the left half first.');
+    const timeoutMs = this.deadline ? Math.min(6000, this.deadline - Date.now()) : 6000;
+    if (timeoutMs <= 0) throw Error('Verification timed out.');
     const id = ++this.id;
     const response = new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { this.pending.delete(id); reject(Error('Keyboard did not respond. Reconnect and try again.')); }, 6000);
+      const timer = setTimeout(() => { this.pending.delete(id); reject(Error('Keyboard did not respond. Reconnect and try again.')); }, timeoutMs);
       this.pending.set(id, { resolve, reject, timer });
     });
     try { await this.writer.write(frame([...field(1, id), ...field(subsystem, field(operation, payload))])); }
