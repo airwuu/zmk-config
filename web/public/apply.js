@@ -24,7 +24,7 @@ export function setupApply(getProfile) {
   controls.append(document.querySelector('#menu-button'));
   const status = document.createElement('p'); status.id = 'apply-status'; status.setAttribute('role', 'status'); document.querySelector('.workspace').append(status);
   const dialog = document.createElement('dialog'); dialog.id = 'hardware-dialog';
-  dialog.innerHTML = '<h2 id="hardware-title"></h2><p class="hardware-message" role="status"></p><div class="hardware-actions"></div><pre class="build-log" tabindex="0" role="region" aria-label="Firmware build log" hidden></pre><button class="control-pill close-hardware">Close</button>';
+  dialog.innerHTML = '<button class="control-pill close-hardware" type="button" aria-label="Close" title="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button><h2 id="hardware-title"></h2><p class="hardware-message" role="status"></p><div class="hardware-actions"></div><pre class="build-log" tabindex="0" role="region" aria-label="Firmware build log" hidden></pre>';
   dialog.setAttribute('aria-labelledby', 'hardware-title');
   document.body.append(dialog); dialog.querySelector('.close-hardware').onclick = () => dialog.close();
   const menu = dropdown(area.querySelector('#apply-menu-button'), area.querySelector('#apply-menu'), { menu: true });
@@ -110,7 +110,8 @@ export function setupApply(getProfile) {
     const heading = dialog.querySelector('h2');
     heading.textContent = title;
     if (state === 'building' || state === 'success') heading.insertAdjacentHTML('afterbegin', icon(state === 'building' ? 'loader' : 'check'));
-    dialog.querySelector('.close-hardware').textContent = state === 'success' ? 'Done' : 'Close'; dialog.querySelector('.hardware-message').textContent = message;
+    const closeButton = dialog.querySelector('.close-hardware');
+    closeButton.setAttribute('aria-label', state === 'success' ? 'Done' : 'Close'); closeButton.title = state === 'success' ? 'Done' : 'Close'; dialog.querySelector('.hardware-message').textContent = message;
     dialog.querySelector('.hardware-actions').replaceChildren(); buildLog.hidden = true;
     if (!dialog.open) dialog.showModal();
   }

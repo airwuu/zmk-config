@@ -140,6 +140,7 @@ button:disabled { opacity: .5; cursor: wait; }
 #hardware-dialog h2 { font-size: 18px; font-weight: 500; margin-top: 0; }
 #hardware-dialog p { color: var(--muted); line-height: 1.6; }
 .hardware-actions { display: grid; gap: var(--space-2); margin: var(--space-4) 0; }
+.hardware-actions:last-of-type { margin-bottom: 0; }
 .hardware-actions button { background: var(--raised); }
 .hardware-action-row { display: flex; align-items: stretch; gap: var(--space-2); }
 .hardware-action-row > button:first-child { flex: 1; text-align: left; }
@@ -147,7 +148,10 @@ button:disabled { opacity: .5; cursor: wait; }
 #hardware-dialog .build-log { white-space: pre-wrap; overflow-wrap: anywhere; height: 4.5em; overflow-y: auto; font-size: 12px; line-height: 1.5; margin: var(--space-4) 0; padding: 0; background: transparent; color: var(--muted); overscroll-behavior: contain; }
 #hardware-dialog .build-log.has-history { mask-image: linear-gradient(to bottom, transparent, #000 65%); }
 #hardware-dialog .build-log:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; mask-image: none; }
-.close-hardware { margin-top: var(--space-4); }
+#hardware-dialog { position: fixed; }
+.close-hardware { position: absolute; top: var(--space-6); right: var(--space-6); display: grid; place-items: center; flex: 0 0 36px; width: 36px; min-width: 36px; height: 36px; min-height: 36px; padding: 0; aspect-ratio: 1; border-radius: 50%; background: transparent; }
+.close-hardware:hover, .close-hardware:focus-visible { background: var(--raised); }
+#hardware-dialog h2 { padding-right: 40px; }
 button:disabled { cursor: default; }
 @media (max-width: 900px) {
   #apply-tools { top: 88px; left: 16px; }
@@ -187,6 +191,7 @@ button:disabled { cursor: default; }
   .workspace { padding-top: 216px; }
 }
 #hardware-dialog h2 { display: flex; align-items: center; gap: var(--space-2); }
+#hardware-dialog svg { width: 18px; height: 18px; flex: 0 0 18px; }
 #hardware-dialog h2 svg { flex-shrink: 0; }
 #hardware-dialog[data-state=building] h2 svg { animation: firmware-spin 900ms linear infinite; }
 #hardware-dialog[data-state=success] h2 svg { color: var(--ready); }
