@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#212121">
+  <title>Eyelash · Keymap</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main>
+<button id="menu-button" aria-label="Keyboard options" aria-expanded="false" aria-controls="options"></button>
+<div id="options" hidden><label>Find mapping <input id="option-search" type="search" placeholder="Search keys…"></label><label><input id="option-inherit" type="checkbox" checked> Show inherited keys</label><button id="reload">Reload mappings</button><details><summary>Keyboard information</summary><p>Eyelash Corne · 48 keys · ZMK</p><div id="keyboard-info"></div></details></div>
+    <section class="workspace" aria-label="Keyboard mappings">
+      <div class="toolbar"><div id="layers" class="layers" role="tablist" aria-label="Keyboard layer"></div><label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Find a key or binding…" aria-label="Find a key or binding"></label></div>
+      <div class="map-heading"><div><span class="tiny-label">LAYER <span id="layer-number">00</span></span><h2 id="layer-title">Loading keymap…</h2></div><label class="inherit-toggle"><input id="inherit" type="checkbox" checked> Show inherited keys</label></div>
+      <div class="status-area"><p id="status" role="status" class="status">Reading your keymap…</p><button id="retry" hidden>Try again</button></div>
+      <div class="keyboard-scroll"><div class="keyboard-stage"><div id="keyboard" class="keyboard" role="group" aria-label="Physical keyboard layout"></div></div></div><p class="scroll-hint">Scroll sideways to explore both halves</p>
+      <div class="map-footer"><div class="legend"><span><i class="dot normal"></i> Keypress</span><span><i class="dot dual"></i> Multiple actions</span><span><i class="dot system"></i> System</span><span><i class="dot inherited"></i> Inherited</span></div><span class="map-hint">Select a key to see its behavior <span aria-hidden="true">↗</span></span></div>
+    </section>
+    <section class="details-grid" aria-label="Key details" tabindex="-1" hidden><button id="close-inspector" aria-label="Close key details"></button>
+      <article class="inspector" aria-label="Selected key details"><div class="section-top"><h2>Key inspector</h2><span id="position" class="pill">SELECT A KEY</span></div><div id="inspection" aria-live="polite"></div></article>
+      <article class="extras" hidden><div class="section-top"><h2>Beyond the keys</h2><span class="tiny-label">EXTRAS</span></div><div class="extra-row"><span class="extra-icon">↻</span><div><h3>Rotary encoder</h3><p id="encoder"></p></div></div><div class="extra-row"><span class="extra-icon">⏻</span><div><h3>Travel mode</h3><p id="combo"></p></div></div></article>
+    </section>
+  </main>
+</body>
+</html>
