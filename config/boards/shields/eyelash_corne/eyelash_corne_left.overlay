@@ -7,7 +7,16 @@
 
 #include "eyelash_corne.dtsi"
 
+/* Expose only the dedicated Studio USB serial interface. */
+&cdc_acm_uart {
+    status = "disabled";
+};
 
+/ {
+    chosen {
+        /delete-property/ zephyr,console;
+    };
+};
 
 &kscan0 {
     compatible = "zmk,kscan-gpio-matrix";

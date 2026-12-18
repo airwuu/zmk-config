@@ -1,3 +1,5 @@
+import { dropdown } from './dropdown.js';
+import { setupApply } from './apply.js';
 const $ = selector => document.querySelector(selector);
 const labels = {
   TAB: 'Tab', LEFT_SHIFT: 'Shift', LSHIFT: 'Shift', LCTRL: 'Ctrl', LGUI: 'Super', LALT: 'Alt', RALT: 'AltGr', ESC: 'Esc', SPACE: 'Space', ENTER: 'Enter', BSPC: 'Bksp',
@@ -199,7 +201,7 @@ const editor = document.createElement('section'); editor.id = 'batch-editor'; ed
 editor.innerHTML = '<strong id="selection-count"></strong><label>Tap <input id="edit-tap" placeholder="Mixed / unchanged"></label><label>Hold & release <input id="edit-hold" placeholder="Mixed / unchanged"></label><label>Hold threshold <input id="edit-time" type="number" min="1" max="65535" placeholder="Mixed / unchanged"> ms</label><p>Search key names or symbols, then choose a suggestion. Special mappings stay unchanged unless you replace an action.</p><button id="apply-keys">Apply</button><button id="undo-keys">Undo</button><button id="clear-keys">Clear</button><button id="export-profile">Download profile</button>';
 document.querySelector('main').append(editor);
 let undo = null;
-function saveProfiles() { localStorage.setItem(profileStore, JSON.stringify(profiles)); }
+function saveProfiles() { localStorage.setItem(profileStore, JSON.stringify(profiles)); queueMicrotask(() => document.dispatchEvent(new Event('profile-changed'))); }
 function refreshProfiles() {
   bar.querySelector('select').innerHTML = profiles.map(p => `<option value="${p.id}">${escape(p.name)}</option>`).join('');
   bar.querySelector('select').value = profileId;
@@ -208,29 +210,11 @@ function refreshProfiles() {
   $('#profile-pill').title = currentProfile()?.name || 'Profiles';
   $('#delete-profile').disabled = profiles.length < 2;
 }
-function closeProfiles(returnFocus = false) {
-  $('#profile-panel').hidden = true;
-  $('#profile-pill').setAttribute('aria-expanded', 'false');
-  if (returnFocus) $('#profile-pill').focus();
-}
-$('#profile-pill').onclick = () => {
-  const opening = $('#profile-panel').hidden;
-  $('#profile-panel').hidden = !opening;
-  $('#profile-pill').setAttribute('aria-expanded', String(opening));
-  if (opening) bar.querySelector('select').focus();
-};
-bar.addEventListener('click', e => {
-  if (e.target.closest('#profile-panel button')) closeProfiles(true);
-});
-bar.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !$('#profile-panel').hidden) {
-    e.stopPropagation(); closeProfiles(true);
-  }
-});
-document.addEventListener('pointerdown', e => { if (!bar.contains(e.target)) closeProfiles(); });
-bar.addEventListener('focusout', e => { if (!bar.contains(e.relatedTarget)) closeProfiles(); });
+const profileDropdown = dropdown($('#profile-pill'), $('#profile-panel'));
+function closeProfiles(returnFocus = false) { profileDropdown.close(returnFocus); }
+bar.addEventListener('click', e => { if (e.target.closest('#profile-panel button')) closeProfiles(true); });
 function currentProfile() { return profiles.find(p => p.id === profileId); }
-function chooseProfile(id) { profileId = id; data = structuredClone(currentProfile().data); group.clear(); selected = null; activeLayer = Math.min(activeLayer, data.layers.length - 1); refreshProfiles(); render(); showEditor(); }
+function chooseProfile(id) { profileId = id; data = structuredClone(currentProfile().data); group.clear(); selected = null; activeLayer = Math.min(activeLayer, data.layers.length - 1); refreshProfiles(); render(); showEditor(); document.dispatchEvent(new Event('profile-changed')); }
 function createProfile(name, source) { const p = { id: crypto.randomUUID(), name, data: structuredClone(source), edits: {} }; profiles.push(p); saveProfiles(); chooseProfile(p.id); }
 const initProfiles = setInterval(() => { if (!data) return; clearInterval(initProfiles); if (!profiles.length) createProfile('Everyday', data); else chooseProfile(profiles[0].id); }, 100);
 bar.querySelector('select').onchange = e => { chooseProfile(e.target.value); closeProfiles(true); };
@@ -244,7 +228,7 @@ $('#keyboard').addEventListener('click', e => { const key = e.target.closest('[d
 $('#select-layer').onclick = () => { data.keys.forEach(k => group.add(k.index)); showEditor(); };
 $('#clear-keys').onclick = () => { group.clear(); showEditor(); };
 $('#layers').addEventListener('click', () => { group.clear(); showEditor(); });
-$('#apply-keys').onclick = () => { const tap = $('#edit-tap').value.trim(), hold = $('#edit-hold').value.trim(), time = $('#edit-time').value; if(time && (!Number.isInteger(Number(time)) || +time < 1 || +time > 65535)) return; if([tap,hold].some(v => v && v !== 'Disabled' && !/^[A-Z][A-Z0-9_]*(?:\([A-Z0-9_]+\))?$/.test(v))) { alert('Use a ZMK keycode or Disabled.'); return; } undo = structuredClone(currentProfile()); for(const i of group) { const old = settings(i); if(!tap && !hold && !old.tap) continue; const next = {...old}; if(tap) next.tap=tap; if(hold) next.hold=hold; if(time) next.time=+time; currentProfile().edits[activeLayer+':'+i]=next; if(next.hold === 'Disabled' && next.tap) data.layers[activeLayer].bindings[i] = next.tap === 'Disabled' ? '&none' : '&kp '+next.tap; else if(next.tap && next.hold) data.layers[activeLayer].bindings[i]='&as '+(next.tap === 'Disabled' ? 'NONE' : next.tap)+' '+(next.hold === 'Disabled' ? 'NONE' : next.hold); } currentProfile().data=structuredClone(data); saveProfiles(); render(); showEditor(); };
+$('#apply-keys').onclick = () => { const tap = $('#edit-tap').value.trim(), hold = $('#edit-hold').value.trim(), time = $('#edit-time').value; if(time && (!Number.isInteger(Number(time)) || +time < 1 || +time > 65535)) return; if([tap,hold].some(v => v && v !== 'Disabled' && !/^[A-Z][A-Z0-9_]*(?:\([A-Z0-9_]+\))?$/.test(v))) { alert('Use a ZMK keycode or Disabled.'); return; } undo = structuredClone(currentProfile()); for(const i of group) { const old = settings(i); if(!tap && !hold && !old.tap) continue; const next = {...old}; if(tap) next.tap=tap; if(hold) next.hold=hold; if(time) next.time=+time; currentProfile().edits[activeLayer+':'+i]=next; if(next.hold === 'Disabled' && next.tap) data.layers[activeLayer].bindings[i] = next.tap === 'Disabled' ? '&none' : '&kp '+next.tap; else if(next.tap && next.hold) data.layers[activeLayer].bindings[i]=(data.layers[activeLayer].bindings[i].startsWith('&as_t ') ? '&as_t ' : '&as ')+(next.tap === 'Disabled' ? 'NONE' : next.tap)+' '+(next.hold === 'Disabled' ? 'NONE' : next.hold); } currentProfile().data=structuredClone(data); saveProfiles(); render(); showEditor(); };
 $('#undo-keys').onclick = () => { if(!undo) return; const id = profileId; profiles[profiles.findIndex(p=>p.id===id)] = undo; undo=null; saveProfiles(); chooseProfile(id); };
 $('#export-profile').onclick = () => { const blob = new Blob([JSON.stringify(currentProfile(),null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=currentProfile().name+'.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); };
 let drag=null, suppressSelectionClick=false;
@@ -341,3 +325,5 @@ function attachKeySuggestions(input) {
   });
 }
 ['edit-tap','edit-hold'].forEach(id=>attachKeySuggestions(document.getElementById(id)));
+
+setupApply(currentProfile);

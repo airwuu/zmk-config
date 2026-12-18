@@ -212,7 +212,25 @@ on_auto_symbol_binding_released(struct zmk_behavior_binding *binding,
   return ZMK_BEHAVIOR_OPAQUE;
 }
 
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_METADATA)
+static const struct behavior_parameter_value_metadata profile_key_values[] = {
+    {.display_name = "Key", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_HID_USAGE},
+    {.display_name = "Disabled", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = 0},
+};
+static const struct behavior_parameter_metadata_set profile_key_sets[] = {{
+    .param1_values = profile_key_values, .param1_values_len = ARRAY_SIZE(profile_key_values),
+    .param2_values = profile_key_values, .param2_values_len = ARRAY_SIZE(profile_key_values),
+}};
+static const struct behavior_parameter_metadata profile_key_metadata = {
+    .sets = profile_key_sets, .sets_len = ARRAY_SIZE(profile_key_sets),
+};
+#endif
+
 static const struct behavior_driver_api behavior_auto_symbol_driver_api = {
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_METADATA)
+    .parameter_metadata = &profile_key_metadata,
+#endif
+
     .binding_pressed = on_auto_symbol_binding_pressed,
     .binding_released = on_auto_symbol_binding_released,
 };
