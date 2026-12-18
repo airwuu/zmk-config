@@ -1,4 +1,5 @@
 import { dropdown } from './dropdown.js';
+import { toast } from './toast.js';
 import { Studio } from './studio.js';
 import { updatePlan } from './update-plan.js';
 // Lucide icons (ISC): save, keyboard, cpu, chevron-down.
@@ -22,7 +23,6 @@ export function setupApply(getProfile) {
   halves.innerHTML = ['left', 'right'].map(side => `<button class="control-pill half-pill" data-half="${side}"><svg class="half-icon half-icon-${side}" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h14v10l4 3-2 3-7-4H3z"/><path d="M6 8h1m3 0h1m3 0h.01M6 11h1m3 0h1m3 0h.01M6 14h1m3 0h1m4 2 2 1"/></svg><span class="half-state sr-only">Unavailable</span></button>`).join('');
   controls.prepend(halves);
   controls.append(document.querySelector('#menu-button'));
-  const status = document.createElement('p'); status.id = 'apply-status'; status.setAttribute('role', 'status'); document.querySelector('.workspace').append(status);
   const dialog = document.createElement('dialog'); dialog.id = 'hardware-dialog';
   dialog.innerHTML = '<button class="control-pill close-hardware" type="button" aria-label="Close" title="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button><h2 id="hardware-title"></h2><p class="hardware-message" role="status"></p><div class="hardware-actions"></div><pre class="build-log" tabindex="0" role="region" aria-label="Firmware build log" hidden></pre>';
   dialog.setAttribute('aria-labelledby', 'hardware-title');
@@ -33,7 +33,7 @@ export function setupApply(getProfile) {
   let token, devices = [], assignments = {}, prepared, error = '', busy = false, preparing = false, generation = 0, plan = {}, lastProfile = '', job = null, selectedSide = 'left', pendingFingerprint, connecting = false, waitingForBootloader = false, bootloaderBaseline = null, bootloaderView = '';
   dialog.addEventListener('close', () => { waitingForBootloader = false; });
   const studio = new Studio(() => { render(); });
-  const say = text => { status.textContent = text; };
+  const say = text => toast(text, /failed|error|timed out|unavailable|not verified|could not/i.test(text) ? 'error' : '');
   async function api(url, body) {
     const response = await fetch(url, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Keyboard-Token': token }, body: JSON.stringify(body) });
     const result = await response.json(); if (!response.ok) throw Error(result.error || 'Request failed'); return result;

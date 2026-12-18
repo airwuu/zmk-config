@@ -1,5 +1,6 @@
 import { dropdown } from './dropdown.js';
 import { setupApply } from './apply.js';
+import { toast } from './toast.js';
 const $ = selector => document.querySelector(selector);
 const labels = {
   TAB: 'Tab', LEFT_SHIFT: 'Shift', LSHIFT: 'Shift', LCTRL: 'Ctrl', LGUI: 'Super', LALT: 'Alt', RALT: 'AltGr', ESC: 'Esc', SPACE: 'Space', ENTER: 'Enter', BSPC: 'Bksp',
@@ -58,7 +59,6 @@ function render() {
     const style = `left:${key.x * factor + 22}px;top:${key.y * factor + 24}px;width:${key.w * factor - 6}px;height:${key.h * factor - 6}px;transform:rotate(${key.rotation}deg);transform-origin:${(key.rx-key.x)*factor}px ${(key.ry-key.y)*factor}px`;
     return `<button class="key ${item.type} ${item.inherited ? 'inherited-key' : ''} ${selected === key.index ? 'selected' : ''} ${!match ? 'dimmed' : ''}" style="${style}" data-key="${key.index}" aria-pressed="${selected === key.index}" aria-label="Position ${key.index}: ${escape(item.main)}, ${escape(item.name)}${item.sub ? ', ' + escape(item.sub) : ''}${item.inherited ? ', inherited' : ''}" title="${escape(item.raw)}"><span class="key-sub">${escape(item.sub)}</span><span class="key-main">${escape(item.main)}</span>${item.inherited ? '<span class="inherit-mark">·</span>' : ''}</button>`;
   }).join('');
-  $('#status').textContent = query ? (matches ? `${matches} matching key${matches === 1 ? '' : 's'} on ${layer.name}` : 'No matching keys. Try another name or binding.') : activeLayer && $('#inherit').checked ? 'Transparent keys preview their base-layer action.' : 'Select a key. See what it does.';
   $('#encoder').textContent = layer.encoder[0] === '&scroll_encoder' ? 'Clockwise: scroll down · Counterclockwise: scroll up' : layer.encoder[0] === '&inc_dec_kp C_VOLUME_UP C_VOL_DN' ? 'Clockwise: volume up · Counterclockwise: volume down' : layer.encoder.join(', ');
   const combo = data.combos.find(combo => combo.binding === '&soft_off');
   $('#combo').textContent = combo ? `${combo.positions.map(i => describe(data.layers[0].bindings[i]).main).join(' + ')} together for 2 seconds to power off. Press reset to wake.` : 'No power-off combo configured.';
@@ -109,13 +109,14 @@ function positionInspector() {
 $('#layers').addEventListener('click', event => {
   const button = event.target.closest('[data-layer]');
   if (!button) return;
-  activeLayer = Number(button.dataset.layer); render(); $(`#layer-${activeLayer}`).focus();
+  const next = Number(button.dataset.layer); if (next === activeLayer) return;
+  activeLayer = next; render(); toast(`Layer: ${data.layers[activeLayer].name}`); $(`#layer-${activeLayer}`).focus();
 });
 $('#layers').addEventListener('keydown', event => {
   if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
   event.preventDefault();
   activeLayer = event.key === 'Home' ? 0 : event.key === 'End' ? data.layers.length - 1 : (activeLayer + (event.key === 'ArrowRight' ? 1 : -1) + data.layers.length) % data.layers.length;
-  render(); $(`#layer-${activeLayer}`).focus();
+  render(); toast(`Layer: ${data.layers[activeLayer].name}`); $(`#layer-${activeLayer}`).focus();
 });
 $('#keyboard').addEventListener('click', event => {
   const button = event.target.closest('[data-key]');
@@ -126,13 +127,20 @@ $('#keyboard').addEventListener('click', event => {
   button.classList.add('selected'); button.setAttribute('aria-pressed', 'true'); inspect();
   $('.details-grid').focus({ preventScroll: true });
 });
-$('#search').addEventListener('input', () => { if (data) render(); });
-$('#inherit').addEventListener('change', () => { if (data) render(); });
+let searchTimer;
+function updateSearch() {
+  if (!data) return;
+  render();
+  clearTimeout(searchTimer);
+  if ($('#search').value.trim() && !$('#keyboard .key:not(.dimmed)')) searchTimer = setTimeout(() => toast('No matching keys'), 300);
+}
+$('#search').addEventListener('input', updateSearch);
+$('#inherit').addEventListener('change', () => { if (data) { render(); toast($('#inherit').checked ? 'Inherited keys shown' : 'Inherited keys hidden'); } });
 $('#reload').addEventListener('click', load);
 async function load() {
   $('#reload').disabled = true;
-  $('#status').classList.remove('error');
-  $('#status').textContent = data ? 'Refreshing your keymap…' : 'Reading your keymap…';
+  const refreshing = Boolean(data);
+  if (refreshing) toast('Refreshing keymap…');
   $('#retry').hidden = true; $('#retry').disabled = true;
   try {
     const response = await fetch('/api/keymap');
@@ -141,7 +149,8 @@ async function load() {
     activeLayer = Math.min(activeLayer, data.layers.length - 1);
     if (selected !== null) selected = Math.min(selected, data.keys.length - 1);
     render();
-  } catch (error) { $('#status').textContent = error.message; $('#status').classList.add('error'); $('#retry').hidden = false; }
+    if (refreshing) toast('Keymap refreshed');
+  } catch (error) { toast(error.message, 'error'); $('#retry').hidden = false; }
   finally { $('#reload').disabled = false; $('#retry').disabled = false; }
 }
 $('#retry').addEventListener('click', load);
@@ -155,7 +164,6 @@ function fitKeyboard() {
   $('#keyboard').style.setProperty('--keyboard-scale', scale);
   $('.keyboard-stage').style.width = `${1094 * scale}px`;
   $('.keyboard-stage').style.height = `${348 * scale}px`;
-  $('.scroll-hint').hidden = area.clientWidth >= 1094 * scale + 48;
   positionInspector();
 }
 new ResizeObserver(fitKeyboard).observe($('.keyboard-scroll'));
@@ -168,7 +176,7 @@ $('#close-inspector').innerHTML = icon('<path d="M18 6 6 18M6 6l12 12"/>');
 function closeInspector() { const previous = selected; selected = null; render(); $(`[data-key="${previous}"]`)?.focus(); }
 $('#close-inspector').onclick = closeInspector;
 $('#menu-button').onclick = () => { $('#options').hidden = !$('#options').hidden; $('#menu-button').setAttribute('aria-expanded', !$('#options').hidden); if (!$('#options').hidden) $('#option-search').focus(); };
-$('#option-search').oninput = event => { $('#search').value = event.target.value; if(data) render(); };
+$('#option-search').oninput = event => { $('#search').value = event.target.value; updateSearch(); };
 $('#option-inherit').onchange = event => { $('#inherit').checked = event.target.checked; if(data) render(); };
 document.addEventListener('keydown', event => { if(event.key === 'Escape') { if(!$('#options').hidden) { $('#options').hidden = true; $('#menu-button').setAttribute('aria-expanded','false'); $('#menu-button').focus(); } else if(selected !== null) closeInspector(); } });
 
@@ -214,22 +222,22 @@ const profileDropdown = dropdown($('#profile-pill'), $('#profile-panel'));
 function closeProfiles(returnFocus = false) { profileDropdown.close(returnFocus); }
 bar.addEventListener('click', e => { if (e.target.closest('#profile-panel button')) closeProfiles(true); });
 function currentProfile() { return profiles.find(p => p.id === profileId); }
-function chooseProfile(id) { profileId = id; data = structuredClone(currentProfile().data); group.clear(); selected = null; activeLayer = Math.min(activeLayer, data.layers.length - 1); refreshProfiles(); render(); showEditor(); document.dispatchEvent(new Event('profile-changed')); }
-function createProfile(name, source) { const p = { id: crypto.randomUUID(), name, data: structuredClone(source), edits: {} }; profiles.push(p); saveProfiles(); chooseProfile(p.id); }
+function chooseProfile(id) { const changed = profileId !== null && profileId !== id; profileId = id; data = structuredClone(currentProfile().data); group.clear(); selected = null; activeLayer = Math.min(activeLayer, data.layers.length - 1); refreshProfiles(); render(); showEditor(); document.dispatchEvent(new Event('profile-changed')); if (changed) toast(`Profile: ${currentProfile().name}`); }
+function createProfile(name, source) { const p = { id: crypto.randomUUID(), name, data: structuredClone(source), edits: {} }; profiles.push(p); saveProfiles(); chooseProfile(p.id); toast(`Profile created: ${name}`); }
 const initProfiles = setInterval(() => { if (!data) return; clearInterval(initProfiles); if (!profiles.length) createProfile('Everyday', data); else chooseProfile(profiles[0].id); }, 100);
 bar.querySelector('select').onchange = e => { chooseProfile(e.target.value); closeProfiles(true); };
 $('#new-profile').onclick = () => { const name = prompt('Profile name'); if (name?.trim()) createProfile(name.trim(), data); };
 $('#copy-profile').onclick = () => { const old = currentProfile(); createProfile(old.name + ' copy', data); currentProfile().edits = structuredClone(old.edits); saveProfiles(); };
-$('#rename-profile').onclick = () => { const name = prompt('Profile name', currentProfile().name); if(name?.trim()) { currentProfile().name = name.trim(); saveProfiles(); refreshProfiles(); } };
-$('#delete-profile').onclick = () => { if(profiles.length < 2 || !confirm('Delete this profile?')) return; profiles = profiles.filter(p => p.id !== profileId); saveProfiles(); chooseProfile(profiles[0].id); };
+$('#rename-profile').onclick = () => { const name = prompt('Profile name', currentProfile().name); if(name?.trim()) { currentProfile().name = name.trim(); saveProfiles(); refreshProfiles(); toast(`Profile renamed: ${name.trim()}`); } };
+$('#delete-profile').onclick = () => { if(profiles.length < 2 || !confirm('Delete this profile?')) return; profiles = profiles.filter(p => p.id !== profileId); saveProfiles(); chooseProfile(profiles[0].id); toast('Profile deleted'); };
 function settings(i) { const raw = data.layers[activeLayer].bindings[i], parts = raw.split(/\s+/); return currentProfile().edits[activeLayer + ':' + i] || (['&as','&as_t'].includes(parts[0]) ? {tap:parts[1],hold:parts[2],time:180} : parts[0] === '&kp' ? {tap:parts.slice(1).join(' '),hold:'Disabled',time:''} : {tap:'',hold:'',time:''}); }
 function showEditor() { document.dispatchEvent(new Event('key-editor-update')); editor.hidden = !group.size; $('.details-grid').hidden = true; $('#selection-count').textContent = group.size + ' keys selected'; for(const [field,id] of [['tap','edit-tap'],['hold','edit-hold'],['time','edit-time']]) { const values = [...group].map(i => settings(i)[field]); $('#'+id).value = values.length && values.every(v => v === values[0]) ? values[0] : ''; } document.querySelectorAll('[data-key]').forEach(el => { const yes = group.has(Number(el.dataset.key)); el.classList.toggle('selected',yes); el.setAttribute('aria-pressed',yes); }); }
 $('#keyboard').addEventListener('click', e => { const key = e.target.closest('[data-key]'); if(!key) return; e.stopImmediatePropagation(); const i = Number(key.dataset.key); if(!e.shiftKey) group.clear(); if(group.has(i)) group.delete(i); else group.add(i); showEditor(); }, true);
 $('#select-layer').onclick = () => { data.keys.forEach(k => group.add(k.index)); showEditor(); };
 $('#clear-keys').onclick = () => { group.clear(); showEditor(); };
 $('#layers').addEventListener('click', () => { group.clear(); showEditor(); });
-$('#apply-keys').onclick = () => { const tap = $('#edit-tap').value.trim(), hold = $('#edit-hold').value.trim(), time = $('#edit-time').value; if(time && (!Number.isInteger(Number(time)) || +time < 1 || +time > 65535)) return; if([tap,hold].some(v => v && v !== 'Disabled' && !/^[A-Z][A-Z0-9_]*(?:\([A-Z0-9_]+\))?$/.test(v))) { alert('Use a ZMK keycode or Disabled.'); return; } undo = structuredClone(currentProfile()); for(const i of group) { const old = settings(i); if(!tap && !hold && !old.tap) continue; const next = {...old}; if(tap) next.tap=tap; if(hold) next.hold=hold; if(time) next.time=+time; currentProfile().edits[activeLayer+':'+i]=next; if(next.hold === 'Disabled' && next.tap) data.layers[activeLayer].bindings[i] = next.tap === 'Disabled' ? '&none' : '&kp '+next.tap; else if(next.tap && next.hold) data.layers[activeLayer].bindings[i]=(data.layers[activeLayer].bindings[i].startsWith('&as_t ') ? '&as_t ' : '&as ')+(next.tap === 'Disabled' ? 'NONE' : next.tap)+' '+(next.hold === 'Disabled' ? 'NONE' : next.hold); } currentProfile().data=structuredClone(data); saveProfiles(); render(); showEditor(); };
-$('#undo-keys').onclick = () => { if(!undo) return; const id = profileId; profiles[profiles.findIndex(p=>p.id===id)] = undo; undo=null; saveProfiles(); chooseProfile(id); };
+$('#apply-keys').onclick = () => { const tap = $('#edit-tap').value.trim(), hold = $('#edit-hold').value.trim(), time = $('#edit-time').value; if(time && (!Number.isInteger(Number(time)) || +time < 1 || +time > 65535)) return; if([tap,hold].some(v => v && v !== 'Disabled' && !/^[A-Z][A-Z0-9_]*(?:\([A-Z0-9_]+\))?$/.test(v))) { alert('Use a ZMK keycode or Disabled.'); return; } undo = structuredClone(currentProfile()); for(const i of group) { const old = settings(i); if(!tap && !hold && !old.tap) continue; const next = {...old}; if(tap) next.tap=tap; if(hold) next.hold=hold; if(time) next.time=+time; currentProfile().edits[activeLayer+':'+i]=next; if(next.hold === 'Disabled' && next.tap) data.layers[activeLayer].bindings[i] = next.tap === 'Disabled' ? '&none' : '&kp '+next.tap; else if(next.tap && next.hold) data.layers[activeLayer].bindings[i]=(data.layers[activeLayer].bindings[i].startsWith('&as_t ') ? '&as_t ' : '&as ')+(next.tap === 'Disabled' ? 'NONE' : next.tap)+' '+(next.hold === 'Disabled' ? 'NONE' : next.hold); } currentProfile().data=structuredClone(data); saveProfiles(); render(); showEditor(); toast('Key changes saved'); };
+$('#undo-keys').onclick = () => { if(!undo) return; const id = profileId; profiles[profiles.findIndex(p=>p.id===id)] = undo; undo=null; saveProfiles(); chooseProfile(id); toast('Key changes undone'); };
 $('#export-profile').onclick = () => { const blob = new Blob([JSON.stringify(currentProfile(),null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=currentProfile().name+'.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); };
 let drag=null, suppressSelectionClick=false;
 const rectangle=document.createElement('div'); rectangle.id='selection-box'; document.body.append(rectangle);

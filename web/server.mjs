@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto';
 const token = randomBytes(24).toString('hex');
 
 const files = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
-for (const name of ['dropdown.js', 'studio.js', 'apply.js', 'update-plan.js']) files['/' + name] = [name, 'text/javascript'];
+for (const name of ['dropdown.js', 'studio.js', 'apply.js', 'update-plan.js', 'toast.js']) files['/' + name] = [name, 'text/javascript'];
 const server = http.createServer(async (req, res) => {
   try {
     const path = new URL(req.url, 'http://localhost').pathname;
